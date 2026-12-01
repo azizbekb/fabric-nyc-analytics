@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "nb_lib_weather"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "3659d1ae-b51b-4823-9436-0b7a95ae0165"
+  }
+}

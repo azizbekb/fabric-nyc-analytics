@@ -99,6 +99,56 @@
     "missing_day_rule": "last_available",
     "library": "nb_lib_ecb"
   },
+  "weather": {
+    "type": "api",
+    "base_url": "https://archive-api.open-meteo.com",
+    "path": "v1/archive",
+    "location": {
+      "name": "Central Park",
+      "lat": 40.7789,
+      "lon": -73.9692
+    },
+    "timezone": "America/New_York",
+    "daily_variables": [
+      "weather_code",
+      "temperature_2m_max",
+      "temperature_2m_min",
+      "temperature_2m_mean",
+      "apparent_temperature_mean",
+      "precipitation_sum",
+      "rain_sum",
+      "snowfall_sum",
+      "wind_speed_10m_max"
+    ],
+    "bronze_table": "bronze_weather_daily",
+    "silver_table": "silver_weather_daily",
+    "quarantine_table": "quarantine_weather",
+    "library": "nb_lib_weather",
+    "quality": {
+      "min_temp_c": -40,
+      "max_temp_c": 50
+    },
+    "rain_day_mm": 1.0,
+    "temp_buckets": [
+      [
+        "freezing",
+        0
+      ],
+      [
+        "cold",
+        10
+      ],
+      [
+        "mild",
+        20
+      ],
+      [
+        "warm",
+        28
+      ]
+    ],
+    "hot_label": "hot"
+  },
   "gold": {
     "load_procedures": [
       "load_dim_date",
@@ -107,7 +157,49 @@
       "load_dim_fx",
       "load_dim_gdp",
       "load_fact_taxi_daily",
-      "load_fact_air_quality_daily"
+      "load_fact_air_quality_daily",
+      "load_fact_weather_daily"
     ]
+  },
+  "integrations": {
+    "fabric_sql": {
+      "port": 1433,
+      "database": "wh_gold",
+      "login_timeout_s": 60,
+      "api_check_url": "https://api.fabric.microsoft.com/v1/workspaces",
+      "api_scope": "https://api.fabric.microsoft.com/.default"
+    },
+    "dq": {
+      "suites_path": "config/dq_suites.json",
+      "queries_folder": "integrations/dq_bot/queries",
+      "top_failures": 5,
+      "report_file": "dq_report_{suite}_{ts}.html",
+      "webhook_path": "telegram",
+      "webhook_port": 10000
+    },
+    "weather_export": {
+      "source_view": "dbo.vw_weather_enriched",
+      "target_table": "weather_enriched",
+      "runs_table": "export_runs"
+    },
+    "file_export": {
+      "source_view": "dbo.vw_weather_enriched",
+      "columns": [
+        "date",
+        "day_name",
+        "temp_mean_c",
+        "precipitation_mm",
+        "temp_bucket",
+        "trips",
+        "revenue_usd",
+        "avg_fare_usd",
+        "pm25"
+      ],
+      "title": "NYC daily report: taxi, weather, air quality",
+      "dropbox_folder": "/exports",
+      "file_name": "nyc_daily_{start}_{end}.json",
+      "default_days": 7,
+      "preview_rows": 5
+    }
   }
 }

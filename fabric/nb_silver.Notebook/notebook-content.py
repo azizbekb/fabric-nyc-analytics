@@ -80,6 +80,17 @@
 
 # CELL ********************
 
+%run nb_lib_weather
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
 # Silver layer: Bronze (default lakehouse lh_bronze) -> lh_silver tables. Full reload on every run.
 # Every Bronze row ends in exactly one place: a silver table or its quarantine table (with reject_reason).
 import json
@@ -213,6 +224,20 @@ ecb = cfg["ecb"]
 fx, rejected = transform_fx(bronze_table(ecb), ecb["missing_day_rule"])
 save(fx, ecb["silver_table"])
 save(rejected, ecb["quarantine_table"])
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
+# Open-Meteo daily weather (Central Park).
+weather = cfg["weather"]
+raw = bronze_table(weather)
+save_split(weather, *transform_weather(raw, weather), raw.count())
 
 # METADATA ********************
 

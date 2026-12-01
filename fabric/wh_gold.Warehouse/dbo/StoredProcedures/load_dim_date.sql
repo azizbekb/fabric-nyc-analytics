@@ -5,13 +5,15 @@
 
 CREATE   PROCEDURE dbo.load_dim_date AS
 BEGIN
-    -- Calendar covering every fact day (taxi and air quality), without gaps.
+    -- Calendar covering every fact day (taxi, air quality and weather), without gaps.
     DECLARE @first date, @last date;
     SELECT @first = MIN(d.[date]), @last = MAX(d.[date])
     FROM (
         SELECT t.pickup_date AS [date] FROM lh_silver.dbo.silver_taxi_trips AS t
         UNION ALL
         SELECT a.[date] FROM lh_silver.dbo.silver_air_quality AS a
+        UNION ALL
+        SELECT w.[date] FROM lh_silver.dbo.silver_weather_daily AS w
     ) AS d;
 
     DELETE FROM dbo.DimDate;
