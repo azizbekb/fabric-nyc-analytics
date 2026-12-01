@@ -6,6 +6,25 @@ Principle: **no row is silently dropped.** An invalid row either goes to a quara
 table with a `reject_reason` column, or stays in Silver with a flag column.
 Concrete rules (proposed, from profiling): see [data_profile.md](data_profile.md#proposed-silver-rules).
 
+## Automated checks (Great Expectations)
+
+The rules above are also written as Great Expectations suites in [`config/dq_suites.json`](../config/dq_suites.json)
+and run on demand from Telegram (`/check`). Thresholds that already exist in config are referenced, not copied
+(`"$taxi.quality.max_fare_usd"`), so one limit lives in one place.
+
+| Suite | Data | What it guards |
+|---|---|---|
+| `taxi_gold` | `FactTaxiDaily` | grain (date, zone) unique, zone id 1–265, FX completeness (`total_amount_eur` not null), `trips ≥ clean_trips`, fare/distance limits |
+| `taxi_daily` | Gold per day | 182 days present, daily trips range and quantiles, mean fare range, FX rate every day |
+| `taxi_silver` | Silver per day | quarantine share ≤ 1 %, outlier share ≤ 0.1 %, void share 0.5–5 %, passenger count missing ≤ 10 % on 95 % of days |
+| `air_quality` | `FactAirQualityDaily` | grain unique, pollutant in `openaq.parameters`, value ≥ 0, max ≥ avg, PM2.5 mean range, low-coverage share ≤ 5 % |
+| `fx` | `DimFX` | one rate per day, 0.8–1.7 USD/EUR, filled-day share 25–35 % (weekends + holidays) |
+| `weather` | `vw_weather_enriched` | 182 days, temperature limits, max ≥ min, precipitation ≥ 0, bucket labels, taxi and PM2.5 joined |
+
+Known failure: `taxi_silver` / `passenger_missing_share`. TLC leaves `passenger_count` empty for about 10.6 % of all
+trips (2,137,319 rows), more in later months, so many days are above the 10 % limit. The data is kept (flag) and the
+measure is not used in Gold; the failing check makes the problem visible instead of hiding it.
+
 ## Quarantine
 
 Each Silver table with rules has a quarantine table in `lh_silver` with the same columns plus
@@ -75,6 +94,9 @@ reader may see every borough.
 
 ## Secrets
 
+- Integrations use one read-only service principal (workspace **Viewer**). Its secret, the Telegram token, the Neon
+  URL and the Dropbox tokens live in `.env` (local), GitHub Actions secrets and Render environment variables; names in
+  [`.env.example`](../.env.example). Setup: [integrations_setup.md](integrations_setup.md).
 - No secret is committed. `.env` is git-ignored; `.env.example` holds only key names.
 - Locally the OpenAQ key is read from `OPENAQ_API_KEY`.
 - OpenAQ accepts the key **only as the `X-API-Key` header** (a query parameter returns 401), so a Dataflow must send it in `Web.Contents(..., [Headers = ...])`.

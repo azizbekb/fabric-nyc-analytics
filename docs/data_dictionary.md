@@ -17,6 +17,7 @@ by the dataflows and get `source` and `load_ts`. API table columns: [sources.md]
 | `bronze_openaq_measurements` | table | one row per sensor and day | `df_openaq` |
 | `bronze_worldbank_gdp` | table | one row per year | `df_worldbank` |
 | `bronze_ecb_fx` | table | one row per ECB working day | `df_ecb` |
+| `bronze_weather_daily` | table | one row per day (Open-Meteo, Central Park) | `df_weather` |
 
 ## Silver
 
@@ -80,6 +81,25 @@ Source: ECB. One row per calendar day.
 Quarantine table `quarantine_fx` (Bronze columns + `reject_reason`), reasons: `value_null` (ECB rows
 without a rate), `duplicate`. Silver has one row per calendar day, so its count differs from Bronze.
 
+### silver_weather_daily / quarantine_weather
+
+Source: Open-Meteo archive API. One row per local NYC day. Library: `nb_lib_weather.transform_weather`.
+
+| Column | Type | Meaning |
+|---|---|---|
+| date | date | local NYC day |
+| temperature_2m_max / _min / _mean, apparent_temperature_mean | double | °C; apparent = "feels like" (wind, humidity) |
+| precipitation_sum, rain_sum | double | mm |
+| snowfall_sum | double | cm |
+| wind_speed_10m_max | double | km/h |
+| weather_code | double | WMO weather code |
+| temp_range_c | double | max − min |
+| temp_bucket | string | `freezing` < 0 °C ≤ `cold` < 10 ≤ `mild` < 20 ≤ `warm` < 28 ≤ `hot` (`weather.temp_buckets`) |
+| is_rainy | boolean | precipitation ≥ `weather.rain_day_mm` (1 mm, the WMO "wet day" threshold) |
+| is_snowy | boolean | snowfall > 0 |
+
+Quarantine reasons: `value_null`, `temperature_out_of_range` (`weather.quality`), `precipitation_negative`, `duplicate`.
+
 ## Gold
 
 Warehouse `wh_gold`. DDL: `fabric/wh_gold.Warehouse/dbo/Tables/`; load procedures: `fabric/wh_gold.Warehouse/dbo/StoredProcedures/`
@@ -93,6 +113,7 @@ Warehouse `wh_gold`. DDL: `fabric/wh_gold.Warehouse/dbo/Tables/`; load procedure
 | DimFX | day | date_key, date, usd_per_eur, is_filled | silver_fx_daily |
 | DimGDP | year | year, country_code, gdp_usd | silver_gdp |
 | FactTaxiDaily | day × pickup zone | trips (void pairs excluded), clean_trips (no outliers), total_fare_usd, total_amount_usd, total_amount_eur, avg_fare_usd, avg_distance_mi, avg_duration_min (averages over clean trips) | silver_taxi_trips + silver_fx_daily |
+| FactWeatherDaily | day | temp_max_c, temp_min_c, temp_mean_c, feels_like_c, temp_range_c, precipitation_mm, rain_mm, snowfall_cm, wind_max_kmh, weather_code, temp_bucket, is_rainy, is_snowy | silver_weather_daily |
 | FactAirQualityDaily | day × monitor × pollutant | parameter, units, avg_value, min_value, max_value, is_low_coverage | silver_air_quality |
 
 `total_amount_eur = total_amount_usd / usd_per_eur` of the same day (weekends use the last available rate).
@@ -119,3 +140,18 @@ Relationships (all many-to-one, single direction): `FactTaxiDaily[date_key]` →
 | PM2.5 Avg, NO2 Avg, O3 Avg | FactAirQualityDaily | average daily value, low-coverage days excluded |
 | USD per EUR | DimFX | average rate |
 | GDP USD bn | DimGDP | GDP of the selected years, in billions (`TREATAS` from `DimDate[year]`) |
+
+### vw_weather_enriched (view)
+
+One row per weather day: `FactWeatherDaily` + `DimDate` (`date`, `day_name`, `is_weekend`) + the day's city-wide taxi
+totals from `FactTaxiDaily` (`trips`, `clean_trips`, `revenue_usd`, `avg_fare_usd`, `avg_duration_min`, averages weighted
+by `clean_trips`) + daily mean `pm25`, `no2`, `o3` from `FactAirQualityDaily` (low-coverage days excluded).
+Read by the integrations (export job, JSON export, data quality bot), not by the semantic model.
+
+## Outside Fabric
+
+| Object | Where | Content |
+|---|---|---|
+| `weather_enriched` | Neon Postgres, TimescaleDB hypertable | the view's columns, `time` = local midnight (timestamptz, primary key) |
+| `export_runs` | Neon Postgres | one row per export run: `run_at`, `rows_written`, `first_day`, `last_day` |
+| `nyc_daily_<start>_<end>.json` | Dropbox `Apps/nyc-analytics-export/exports` | `title`, `period`, `generated_at`, `preview_rows`, `row_count`, `rows` (schema: `power_automate/payload_schema.json`) |

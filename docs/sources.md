@@ -122,6 +122,7 @@ Every table also gets the ingestion metadata columns `source` and `load_ts`.
 | `bronze_openaq_measurements` | `location_id`, `location_name`, `sensor_id`, `parameter`, `units`, `period_start_local` (text, ISO with offset), `value`, `value_min`, `value_max`, `percent_complete`, `has_source_flags` |
 | `bronze_worldbank_gdp` | `country_code`, `indicator_id`, `year` (text), `value` |
 | `bronze_ecb_fx` | all CSV columns unchanged (`KEY`, `TIME_PERIOD`, `OBS_VALUE`, `OBS_STATUS`, …) |
+| `bronze_weather_daily` | `date` (text, local NYC day) and one number column per `weather.daily_variables` (`weather_code`, `temperature_2m_max`, `temperature_2m_min`, `temperature_2m_mean`, `apparent_temperature_mean`, `precipitation_sum`, `rain_sum`, `snowfall_sum`, `wind_speed_10m_max`) |
 
 ## Monitor → taxi zone reference
 
@@ -133,3 +134,15 @@ Result today: 25 monitors, 14 inside NYC (all 5 boroughs), 11 `Outside NYC` (New
 ## NYC TLC
 
 See [data_profile.md](data_profile.md). Monthly Parquet, ~50 MB per month, no key.
+
+## Open-Meteo historical weather
+
+- Endpoint: `https://archive-api.open-meteo.com/v1/archive` (config `weather.base_url` + `weather.path`), no API key.
+- Query: `latitude`, `longitude` (Central Park, `weather.location`), `start_date`/`end_date` (first and last day of
+  `taxi.months`, so weather covers exactly the taxi period), `daily` = `weather.daily_variables`, `timezone`
+  `America/New_York` (required for daily values; days are local NYC days like `pickup_date`).
+- Response: `daily.time` (list of dates) plus one list per variable; units in `daily_units`
+  (°C, mm, snowfall in cm, wind in km/h). The dataflow turns the lists into one row per day.
+- Terms: free for non-commercial use, under 10,000 calls/day; attribution CC BY 4.0 ("Weather data by Open-Meteo.com").
+  One call per pipeline run.
+- Why this source: no key, no sign-up, historical daily data for any coordinate, stable documented variable names.
