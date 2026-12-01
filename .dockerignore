@@ -1,0 +1,4 @@
+*
+!config/
+!integrations/
+**/__pycache__

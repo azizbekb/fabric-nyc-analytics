@@ -1,0 +1,87 @@
+{
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "period": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "string"
+        },
+        "end": {
+          "type": "string"
+        }
+      }
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "preview_rows": {
+      "type": "integer"
+    },
+    "row_count": {
+      "type": "integer"
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "day_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "temp_mean_c": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "precipitation_mm": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "temp_bucket": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trips": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "revenue_usd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "avg_fare_usd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "pm25": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

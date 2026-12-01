@@ -1,0 +1,22 @@
+# Render Blueprint: the Telegram data quality bot as a free Docker web service (webhook mode).
+services:
+  - type: web
+    name: nyc-dq-bot
+    runtime: docker
+    plan: free
+    dockerfilePath: ./integrations/dq_bot/Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        generateValue: true
+      - key: FABRIC_SQL_SERVER
+        sync: false
+      - key: FABRIC_TENANT_ID
+        sync: false
+      - key: FABRIC_CLIENT_ID
+        sync: false
+      - key: FABRIC_CLIENT_SECRET
+        sync: false

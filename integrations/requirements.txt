@@ -1,0 +1,10 @@
+# Runtime dependencies of integrations/ (bot image, GitHub Actions jobs). Tests also need requirements-dev.txt.
+great-expectations==1.25.0
+python-telegram-bot[webhooks]==22.8
+mssql-python==1.19.0
+azure-identity==1.27.0
+pandas==3.1.1
+requests==2.34.2
+python-dotenv==1.2.4
+psycopg[binary]==3.3.9
+dropbox==12.2.5

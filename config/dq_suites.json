@@ -1,0 +1,72 @@
+{
+  "taxi_gold": {
+    "description": "Gold FactTaxiDaily: grain, keys, FX completeness, value ranges",
+    "expectations": [
+      {"type": "ExpectTableRowCountToBeBetween", "kwargs": {"min_value": 30000, "max_value": 60000}},
+      {"type": "ExpectCompoundColumnsToBeUnique", "kwargs": {"column_list": ["date_key", "zone_id"]}},
+      {"type": "ExpectColumnValuesToNotBeNull", "kwargs": {"column": "date_key"}},
+      {"type": "ExpectColumnValuesToBeBetween", "kwargs": {"column": "zone_id", "min_value": 1, "max_value": 265}},
+      {"type": "ExpectColumnValuesToNotBeNull", "kwargs": {"column": "total_amount_eur"}},
+      {"type": "ExpectColumnPairValuesAToBeGreaterThanB", "kwargs": {"column_A": "trips", "column_B": "clean_trips", "or_equal": true}},
+      {"type": "ExpectColumnValuesToBeBetween", "kwargs": {"column": "avg_fare_usd", "min_value": 0, "max_value": "$taxi.quality.max_fare_usd"}},
+      {"type": "ExpectColumnValuesToBeBetween", "kwargs": {"column": "avg_distance_mi", "min_value": 0, "max_value": "$taxi.quality.max_distance_mi"}}
+    ]
+  },
+  "taxi_daily": {
+    "description": "Gold, city-wide per day: complete calendar, volume and fare distributions, FX rate",
+    "expectations": [
+      {"type": "ExpectTableRowCountToBeBetween", "kwargs": {"min_value": 182, "max_value": 182}},
+      {"type": "ExpectColumnValuesToBeUnique", "kwargs": {"column": "date_key"}},
+      {"type": "ExpectColumnValuesToBeBetween", "kwargs": {"column": "trips", "min_value": 50000, "max_value": 150000}},
+      {"type": "ExpectColumnQuantileValuesToBeBetween", "kwargs": {"column": "trips", "quantile_ranges": {"quantiles": [0.05, 0.5, 0.95], "value_ranges": [[50000, 90000], [80000, 120000], [95000, 140000]]}}},
+      {"type": "ExpectColumnMeanToBeBetween", "kwargs": {"column": "avg_fare_usd", "min_value": 15, "max_value": 25}},
+      {"type": "ExpectColumnValuesToNotBeNull", "kwargs": {"column": "usd_per_eur"}}
+    ]
+  },
+  "taxi_silver": {
+    "description": "Silver per pickup day: quarantine share and quality flag shares (rules from docs/governance.md)",
+    "expectations": [
+      {"type": "ExpectTableRowCountToBeBetween", "kwargs": {"min_value": 182, "max_value": 182}},
+      {"type": "ExpectColumnValuesToBeBetween", "kwargs": {"column": "quarantine_share", "min_value": 0, "max_value": 0.01}},
+      {"type": "ExpectColumnValuesToBeBetween", "kwargs": {"column": "outlier_share", "min_value": 0, "max_value": 0.001}},
+      {"type": "ExpectColumnValuesToBeBetween", "kwargs": {"column": "void_share", "min_value": 0.005, "max_value": 0.05}},
+      {"type": "ExpectColumnValuesToBeBetween", "kwargs": {"column": "passenger_missing_share", "min_value": 0, "max_value": 0.1, "mostly": 0.95}}
+    ]
+  },
+  "air_quality": {
+    "description": "Gold FactAirQualityDaily: grain, allowed pollutants, physical ranges, PM2.5 level",
+    "expectations": [
+      {"type": "ExpectCompoundColumnsToBeUnique", "kwargs": {"column_list": ["date_key", "location_id", "parameter"]}},
+      {"type": "ExpectColumnValuesToBeInSet", "kwargs": {"column": "parameter", "value_set": "$openaq.parameters"}},
+      {"type": "ExpectColumnValuesToNotBeNull", "kwargs": {"column": "avg_value"}},
+      {"type": "ExpectColumnValuesToBeBetween", "kwargs": {"column": "avg_value", "min_value": 0}},
+      {"type": "ExpectColumnPairValuesAToBeGreaterThanB", "kwargs": {"column_A": "max_value", "column_B": "avg_value", "or_equal": true, "ignore_row_if": "either_value_is_missing"}},
+      {"type": "ExpectColumnMeanToBeBetween", "kwargs": {"column": "avg_value", "min_value": 2, "max_value": 25, "row_condition": "parameter==\"pm25\"", "condition_parser": "pandas"}},
+      {"type": "ExpectColumnMeanToBeBetween", "kwargs": {"column": "is_low_coverage", "min_value": 0, "max_value": 0.05}}
+    ]
+  },
+  "fx": {
+    "description": "Gold DimFX: one rate per calendar day, plausible USD per EUR, share of filled days",
+    "expectations": [
+      {"type": "ExpectTableRowCountToBeBetween", "kwargs": {"min_value": 182}},
+      {"type": "ExpectColumnValuesToBeUnique", "kwargs": {"column": "date_key"}},
+      {"type": "ExpectColumnValuesToNotBeNull", "kwargs": {"column": "usd_per_eur"}},
+      {"type": "ExpectColumnValuesToBeBetween", "kwargs": {"column": "usd_per_eur", "min_value": 0.8, "max_value": 1.7}},
+      {"type": "ExpectColumnMeanToBeBetween", "kwargs": {"column": "is_filled", "min_value": 0.25, "max_value": 0.35}}
+    ]
+  },
+  "weather": {
+    "description": "Gold weather view: complete calendar, physical ranges, enrichment joined for every day",
+    "expectations": [
+      {"type": "ExpectTableRowCountToBeBetween", "kwargs": {"min_value": 182, "max_value": 182}},
+      {"type": "ExpectColumnValuesToBeUnique", "kwargs": {"column": "date"}},
+      {"type": "ExpectColumnValuesToBeBetween", "kwargs": {"column": "temp_mean_c", "min_value": "$weather.quality.min_temp_c", "max_value": "$weather.quality.max_temp_c"}},
+      {"type": "ExpectColumnPairValuesAToBeGreaterThanB", "kwargs": {"column_A": "temp_max_c", "column_B": "temp_min_c", "or_equal": true}},
+      {"type": "ExpectColumnValuesToBeBetween", "kwargs": {"column": "precipitation_mm", "min_value": 0}},
+      {"type": "ExpectColumnValuesToBeInSet", "kwargs": {"column": "temp_bucket", "value_set": ["freezing", "cold", "mild", "warm", "hot"]}},
+      {"type": "ExpectColumnMeanToBeBetween", "kwargs": {"column": "temp_mean_c", "min_value": 5, "max_value": 20}},
+      {"type": "ExpectColumnValuesToNotBeNull", "kwargs": {"column": "trips"}},
+      {"type": "ExpectColumnValuesToNotBeNull", "kwargs": {"column": "pm25", "mostly": 0.9}}
+    ]
+  }
+}
